@@ -1,0 +1,889 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ENOUGH — 思考終了サポート</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', sans-serif;
+            background: #0f0f0f; color: #f0f0f0;
+            min-height: 100vh; display: flex; justify-content: center;
+        }
+        .container { width: 100%; max-width: 480px; padding: 24px 20px 56px; min-height: 100vh; display: flex; flex-direction: column; }
+
+        .header { text-align: center; padding: 16px 0 20px; }
+        .logo { font-size: 20px; font-weight: 700; letter-spacing: 0.2em; }
+        .logo-sub { font-size: 11px; color: #555; letter-spacing: 0.12em; margin-top: 4px; }
+
+        .progress-bar { display: flex; gap: 3px; margin-bottom: 28px; }
+        .progress-step { flex: 1; height: 2px; background: #222; border-radius: 1px; transition: background 0.4s; }
+        .progress-step.active { background: #fff; }
+        .progress-step.done   { background: #444; }
+
+        .screen { display: none; flex-direction: column; flex: 1; animation: fadeIn 0.28s ease; }
+        .screen.active { display: flex; }
+        @keyframes fadeIn { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:translateY(0); } }
+
+        .screen-label { font-size: 10px; letter-spacing: 0.18em; color: #444; margin-bottom: 10px; text-transform: uppercase; }
+        .screen-title { font-size: 21px; font-weight: 600; line-height: 1.4; margin-bottom: 6px; }
+        .screen-desc  { font-size: 13px; color: #666; line-height: 1.65; margin-bottom: 26px; }
+
+        /* No-back notice on screen 1 */
+        .no-back-notice {
+            background: #131313; border: 1px solid #1e1e1e; border-radius: 10px;
+            padding: 12px 14px; margin-bottom: 20px;
+            font-size: 12px; color: #444; line-height: 1.7;
+        }
+        .no-back-notice strong { color: #555; }
+
+        .scope-input {
+            background: #181818; border: 1px solid #2e2e2e; border-radius: 12px;
+            padding: 14px 16px; color: #f0f0f0; font-size: 16px; font-family: inherit;
+            width: 100%; outline: none; resize: none; min-height: 72px;
+            transition: border-color 0.2s; line-height: 1.5;
+        }
+        .scope-input:focus { border-color: #555; }
+        .scope-input::placeholder { color: #3a3a3a; }
+        .scope-examples { margin-top: 12px; }
+        .scope-examples-label { font-size: 10px; color: #383838; letter-spacing: 0.12em; text-transform: uppercase; margin-bottom: 7px; }
+        .scope-examples ul { list-style: none; display: flex; flex-direction: column; gap: 5px; }
+        .scope-examples li { font-size: 12px; color: #3a3a3a; padding-left: 14px; position: relative; line-height: 1.5; }
+        .scope-examples li::before { content: '・'; position: absolute; left: 0; color: #2e2e2e; }
+
+        .options { display: flex; flex-direction: column; gap: 10px; }
+        .option {
+            background: #181818; border: 1px solid #252525; border-radius: 12px;
+            padding: 15px 17px; cursor: pointer; transition: all 0.18s;
+            user-select: none; -webkit-tap-highlight-color: transparent;
+        }
+        .option.selected { border-color: #fff; background: #1d1d1d; }
+        .option-main { font-size: 15px; font-weight: 500; color: #ddd; }
+        .option-sub  { font-size: 12px; color: #555; margin-top: 3px; }
+
+        /* Follow-up badge */
+        .fu-badge {
+            display: inline-flex; align-items: center; gap: 6px;
+            background: rgba(245,158,11,0.1); border: 1px solid rgba(245,158,11,0.2);
+            border-radius: 20px; padding: 4px 12px; margin-bottom: 14px;
+            font-size: 11px; color: #f59e0b; letter-spacing: 0.08em;
+        }
+
+        .spacer { flex: 1; min-height: 20px; }
+
+        .btn-primary {
+            background: #fff; color: #000; border: none; border-radius: 12px;
+            padding: 16px 24px; font-size: 15px; font-weight: 600; font-family: inherit;
+            cursor: pointer; width: 100%; margin-top: 20px;
+        }
+        .btn-primary:disabled { background: #282828; color: #444; cursor: not-allowed; }
+
+        /* ── Pre follow-up screen ── */
+        .pre-score-card {
+            background: #111; border: 1px solid #1e1e1e; border-radius: 16px; padding: 22px; margin-bottom: 20px;
+        }
+        .pre-score-label { font-size: 10px; color: #444; letter-spacing: 0.15em; text-transform: uppercase; margin-bottom: 12px; }
+        .pre-score-number { font-size: 56px; font-weight: 700; letter-spacing: -0.02em; line-height: 1; margin-bottom: 6px; }
+        .pre-score-zone { font-size: 12px; letter-spacing: 0.1em; padding: 4px 12px; border-radius: 16px; display: inline-block; margin-bottom: 14px; }
+        .pre-score-bar-track { background: #1a1a1a; border-radius: 3px; height: 4px; overflow: hidden; margin-bottom: 12px; }
+        .pre-score-bar-fill { height: 100%; border-radius: 3px; transition: width 0.8s cubic-bezier(0.4,0,0.2,1); width: 0%; }
+        .pre-score-desc { font-size: 13px; color: #666; line-height: 1.7; }
+        .pre-score-desc strong { color: #999; }
+
+        .pre-followup-callout {
+            background: rgba(245,158,11,0.06); border: 1px solid rgba(245,158,11,0.15);
+            border-radius: 12px; padding: 16px; margin-bottom: 8px;
+        }
+        .pre-followup-callout-title { font-size: 11px; color: #b45309; letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 8px; }
+        .pre-followup-callout-text  { font-size: 13px; color: #888; line-height: 1.7; }
+        .pre-followup-callout-text strong { color: #d97706; }
+
+        /* ── Meter ── */
+        .meter-theme {
+            font-size: 12px; color: #555; margin-bottom: 20px;
+            padding: 10px 14px; background: #181818; border-radius: 8px; border: 1px solid #222;
+        }
+        .meter-number-wrap { text-align: center; margin-bottom: 8px; line-height: 1; }
+        .meter-number { font-size: 76px; font-weight: 700; letter-spacing: -0.02em; transition: color 0.5s; }
+        .meter-percent-sign { font-size: 28px; font-weight: 400; opacity: 0.5; vertical-align: super; }
+        .meter-zone { text-align: center; font-size: 12px; letter-spacing: 0.12em; padding: 5px 16px; border-radius: 20px; margin-bottom: 16px; display: block; }
+        .meter-bar-track { background: #1a1a1a; border-radius: 4px; height: 5px; overflow: hidden; }
+        .meter-bar-fill { height: 100%; border-radius: 4px; width: 0%; transition: width 1.1s cubic-bezier(0.4,0,0.2,1); }
+        .meter-zones-label { display: flex; justify-content: space-between; font-size: 10px; color: #383838; margin-top: 5px; margin-bottom: 24px; }
+
+        .reasoning-block { background: #111; border: 1px solid #1e1e1e; border-radius: 14px; padding: 20px; }
+        .reasoning-title { font-size: 10px; letter-spacing: 0.15em; color: #444; text-transform: uppercase; margin-bottom: 14px; }
+        .reasoning-item { margin-bottom: 14px; padding-bottom: 14px; border-bottom: 1px solid #1a1a1a; }
+        .reasoning-item:last-child { margin-bottom: 0; padding-bottom: 0; border-bottom: none; }
+        .reasoning-label { font-size: 10px; color: #444; letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 5px; }
+        .reasoning-text { font-size: 13px; color: #999; line-height: 1.7; }
+        .reasoning-text strong { color: #ddd; }
+        .reasoning-text.fu-updated { color: #b8945a; }
+        .reasoning-text.fu-updated strong { color: #f0c070; }
+
+        /* Zone colors */
+        .zone-exploration  { color:#555;    background:rgba(80,80,80,0.12); }
+        .zone-building     { color:#60a5fa; background:rgba(96,165,250,0.1); }
+        .zone-enough       { color:#22c55e; background:rgba(34,197,94,0.1); }
+        .zone-overthinking { color:#f59e0b; background:rgba(245,158,11,0.1); }
+        .bar-exploration { background:#555; }
+        .bar-building    { background:#3b82f6; }
+        .bar-enough      { background:#22c55e; }
+        .bar-overthinking{ background:#f59e0b; }
+        .num-exploration { color:#666; }
+        .num-building    { color:#60a5fa; }
+        .num-enough      { color:#22c55e; }
+        .num-overthinking{ color:#f59e0b; }
+
+        /* ── Closure ── */
+        .closure-card { background:#111; border:1px solid #1e1e1e; border-radius:16px; padding:22px; margin-bottom:12px; }
+        .closure-verdict { font-size:10px; color:#22c55e; letter-spacing:0.15em; text-transform:uppercase; margin-bottom:12px; }
+        .closure-main { font-size:16px; font-weight:600; line-height:1.55; color:#fff; margin-bottom:16px; padding-bottom:16px; border-bottom:1px solid #1a1a1a; }
+        .closure-argument { font-size:13px; color:#777; line-height:1.8; }
+        .closure-argument strong { color:#bbb; }
+
+        /* Doubt response — redesigned */
+        .doubt-response { background:#0d0d0d; border:1px solid #1e1e1e; border-radius:14px; padding:18px; margin-top:12px; }
+        .doubt-section-label { font-size:10px; color:#333; letter-spacing:0.15em; text-transform:uppercase; margin-bottom:10px; }
+        .doubt-title { font-size:14px; font-weight:600; color:#bbb; margin-bottom:10px; line-height:1.4; }
+        .doubt-text { font-size:13px; color:#777; line-height:1.8; }
+        .doubt-text strong { color:#bbb; }
+        .doubt-evidence {
+            margin-top:12px; padding:10px 12px;
+            background:#111; border-left:2px solid #2a2a2a; border-radius:0 6px 6px 0;
+            font-size:11px; color:#555; line-height:1.7;
+        }
+        .doubt-evidence strong { color:#666; }
+        .doubt-consequence {
+            margin-top:12px; padding:12px 14px;
+            background:rgba(239,68,68,0.05); border:1px solid rgba(239,68,68,0.1);
+            border-radius:8px; font-size:12px; color:#777; line-height:1.75;
+        }
+        .doubt-consequence-label { font-size:10px; color:#7f1d1d; letter-spacing:0.1em; text-transform:uppercase; margin-bottom:6px; }
+        .doubt-consequence strong { color:#f87171; }
+
+        .overthinking-notice {
+            background:rgba(245,158,11,0.07); border:1px solid rgba(245,158,11,0.18);
+            border-radius:10px; padding:12px 16px; font-size:12px; color:#b45309; line-height:1.65; margin-top:12px;
+        }
+
+        .btn-enough {
+            background:#22c55e; color:#000; border:none; border-radius:12px;
+            padding:17px 24px; font-size:15px; font-weight:700; font-family:inherit;
+            cursor:pointer; width:100%; margin-top:16px; letter-spacing:0.05em;
+        }
+        .btn-ghost { background:transparent; color:#444; border:1px solid #222; border-radius:12px; padding:13px 24px; font-size:13px; font-family:inherit; cursor:pointer; width:100%; margin-top:8px; }
+
+        /* ── Answer Revelation ── */
+        .answer-preamble { font-size:15px; color:#888; line-height:1.9; margin-bottom:28px; }
+        .answer-preamble strong { color:#ddd; }
+        .answer-options { display:flex; flex-direction:column; gap:12px; }
+        .answer-option { border:1px solid #2a2a2a; border-radius:14px; padding:18px 20px; cursor:pointer; transition:all 0.2s; user-select:none; -webkit-tap-highlight-color:transparent; }
+        .answer-option.buy  { background:#0d1a0f; }
+        .answer-option.pass { background:#0d0d18; }
+        .answer-option.wait { background:#181410; }
+        .answer-option.selected.buy  { border-color:#22c55e; background:#0d1f10; }
+        .answer-option.selected.pass { border-color:#60a5fa; background:#0a0f1a; }
+        .answer-option.selected.wait { border-color:#f59e0b; background:#1a1508; }
+        .answer-option-main { font-size:18px; font-weight:700; letter-spacing:0.04em; }
+        .answer-option.buy  .answer-option-main { color:#22c55e; }
+        .answer-option.pass .answer-option-main { color:#60a5fa; }
+        .answer-option.wait .answer-option-main { color:#f59e0b; }
+        .answer-option-sub { font-size:12px; color:#555; margin-top:4px; line-height:1.5; }
+        .answer-confirm { display:none; margin-top:20px; background:#111; border:1px solid #1e1e1e; border-radius:14px; padding:18px; animation:fadeIn 0.3s ease; }
+        .answer-confirm.visible { display:block; }
+        .answer-confirm-label { font-size:10px; color:#444; letter-spacing:0.15em; text-transform:uppercase; margin-bottom:8px; }
+        .answer-confirm-text { font-size:13px; color:#999; line-height:1.75; }
+        .answer-confirm-text strong { color:#ddd; }
+        .btn-enough-final {
+            background:#22c55e; color:#000; border:none; border-radius:12px;
+            padding:17px 24px; font-size:15px; font-weight:700; font-family:inherit;
+            cursor:pointer; width:100%; margin-top:16px; letter-spacing:0.05em; display:none;
+        }
+
+        /* ── Log ── */
+        .complete-top { text-align:center; padding:8px 0 24px; }
+        .complete-badge { font-size:11px; letter-spacing:0.15em; color:#22c55e; text-transform:uppercase; margin-bottom:8px; }
+        .complete-title { font-size:30px; font-weight:700; letter-spacing:0.04em; }
+        .complete-sub { font-size:12px; color:#444; margin-top:6px; }
+        .log-card { background:#111; border:1px solid #1e1e1e; border-radius:16px; padding:22px; }
+        .log-meta { font-size:10px; color:#3a3a3a; letter-spacing:0.1em; margin-bottom:12px; }
+        .log-theme-text { font-size:15px; font-weight:600; margin-bottom:4px; }
+        .log-verdict-text { font-size:12px; color:#555; padding-bottom:14px; margin-bottom:14px; border-bottom:1px solid #1a1a1a; }
+        .log-final-answer { text-align:center; margin-bottom:16px; padding:14px; border-radius:10px; }
+        .log-final-answer.buy  { background:rgba(34,197,94,0.08);  border:1px solid rgba(34,197,94,0.2); }
+        .log-final-answer.pass { background:rgba(96,165,250,0.08); border:1px solid rgba(96,165,250,0.2); }
+        .log-final-answer.wait { background:rgba(245,158,11,0.08); border:1px solid rgba(245,158,11,0.2); }
+        .log-final-label { font-size:10px; color:#444; letter-spacing:0.12em; text-transform:uppercase; margin-bottom:4px; }
+        .log-final-value { font-size:22px; font-weight:700; }
+        .log-final-answer.buy  .log-final-value { color:#22c55e; }
+        .log-final-answer.pass .log-final-value { color:#60a5fa; }
+        .log-final-answer.wait .log-final-value { color:#f59e0b; }
+        .log-checks { display:flex; flex-direction:column; gap:8px; margin-bottom:16px; }
+        .log-check-item { display:flex; align-items:flex-start; gap:8px; font-size:13px; color:#777; line-height:1.5; }
+        .log-check-icon { color:#22c55e; font-size:13px; flex-shrink:0; margin-top:1px; }
+        .log-status { text-align:center; padding:9px; background:rgba(34,197,94,0.07); border:1px solid rgba(34,197,94,0.13); border-radius:8px; font-size:12px; color:#22c55e; letter-spacing:0.12em; }
+        .closure-poem { margin-top:22px; font-size:13px; color:#444; line-height:2; text-align:center; }
+        .closure-poem strong { color:#777; }
+        .btn-restart { background:#181818; color:#555; border:1px solid #222; border-radius:12px; padding:14px 24px; font-size:13px; font-family:inherit; cursor:pointer; width:100%; margin-top:20px; }
+        .btn-copy { background:#181818; color:#aaa; border:1px solid #2a2a2a; border-radius:12px; padding:14px 24px; font-size:13px; font-family:inherit; cursor:pointer; width:100%; margin-top:12px; transition: all 0.2s; }
+        .btn-copy.copied { background:#0d1f10; color:#22c55e; border-color:rgba(34,197,94,0.3); }
+    </style>
+</head>
+<body>
+<div class="container">
+
+    <div class="header">
+        <div class="logo">ENOUGH</div>
+        <div class="logo-sub">あなたはもう、十分考えた。</div>
+    </div>
+
+    <div class="progress-bar" id="progressBar">
+        <div class="progress-step" id="p1"></div>
+        <div class="progress-step" id="p2"></div>
+        <div class="progress-step" id="p3"></div>
+        <div class="progress-step" id="p4"></div>
+        <div class="progress-step" id="p5"></div>
+        <div class="progress-step" id="p6"></div>
+        <div class="progress-step" id="p7"></div>
+        <div class="progress-step" id="p8"></div>
+        <div class="progress-step" id="p9"></div>
+        <div class="progress-step" id="p10"></div>
+    </div>
+
+    <!-- 1: Scope Lock -->
+    <div class="screen active" id="screen1">
+        <div class="screen-label">SCOPE LOCK</div>
+        <div class="screen-title">今、何を買おうか迷っていますか？</div>
+        <div class="screen-desc">今迷っていることを一行で書いてください。ここで入力したテーマだけを、この後一緒に考えます。</div>
+
+        <div class="no-back-notice">
+            <strong>このアプリには「前の画面に戻る」機能はありません。</strong><br>
+            思考を逆行させることが新たな迷いを生むため、意図的にそう設計されています。答えは前に進む中で見えてきます。
+        </div>
+
+        <textarea class="scope-input" id="scopeInput" placeholder="例：5万円のオフィスチェア" rows="3"></textarea>
+        <div class="scope-examples">
+            <div class="scope-examples-label">こんな悩みで使えます</div>
+            <ul>
+                <li>5万円のオフィスチェア</li>
+                <li>スマホの機種変更</li>
+                <li>10万円のカメラや家電</li>
+                <li>ジム・サブスクの年会費</li>
+                <li>電動自転車・e-bike</li>
+                <li>旅行の宿・オプション追加</li>
+                <li>子どもの習い事・教材</li>
+            </ul>
+        </div>
+        <div class="spacer"></div>
+        <button class="btn-primary" id="btn1" disabled onclick="goTo(2)">次へ</button>
+    </div>
+
+    <!-- 2: Q1 -->
+    <div class="screen" id="screen2">
+        <div class="screen-label">Q1 / 5</div>
+        <div class="screen-title">一番欲しい理由は何ですか？</div>
+        <div class="screen-desc"></div>
+        <div class="options">
+            <div class="option" onclick="pick('q1',0,this)"><div class="option-main">具体的な使い道がある</div><div class="option-sub">毎日使う、特定の問題を解決するなど</div></div>
+            <div class="option" onclick="pick('q1',1,this)"><div class="option-main">なんとなく欲しい・気になっている</div><div class="option-sub">明確な理由はないが興味がある</div></div>
+            <div class="option" onclick="pick('q1',2,this)"><div class="option-main">誰かに勧められた・流行っているから</div><div class="option-sub">外部のきっかけで気になり始めた</div></div>
+        </div>
+        <div class="spacer"></div>
+        <button class="btn-primary" id="btn2" disabled onclick="goTo(3)">次へ</button>
+    </div>
+
+    <!-- 3: Q2 -->
+    <div class="screen" id="screen3">
+        <div class="screen-label">Q2 / 5</div>
+        <div class="screen-title">今の本音は？</div>
+        <div class="screen-desc">正解はありません。直感に一番近いものを選んでください。</div>
+        <div class="options">
+            <div class="option" onclick="pick('q2',0,this)"><div class="option-main">欲しい寄り</div><div class="option-sub">なんだかんだ買う気がしている</div></div>
+            <div class="option" onclick="pick('q2',1,this)"><div class="option-main">半々</div><div class="option-sub">まだどちらとも言えない</div></div>
+            <div class="option" onclick="pick('q2',2,this)"><div class="option-main">見送り寄り</div><div class="option-sub">今じゃないかもしれないという気持ちがある</div></div>
+        </div>
+        <div class="spacer"></div>
+        <button class="btn-primary" id="btn3" disabled onclick="goTo(4)">次へ</button>
+    </div>
+
+    <!-- 4: Q3 -->
+    <div class="screen" id="screen4">
+        <div class="screen-label">Q3 / 5</div>
+        <div class="screen-title">これまでの比較・調査状況は？</div>
+        <div class="screen-desc"></div>
+        <div class="options">
+            <div class="option" onclick="pick('q3',0,this)"><div class="option-main">まだあまり調べていない</div><div class="option-sub">本格的な比較はこれから</div></div>
+            <div class="option" onclick="pick('q3',1,this)"><div class="option-main">いくつか調べた</div><div class="option-sub">2〜5件程度は比較した</div></div>
+            <div class="option" onclick="pick('q3',2,this)"><div class="option-main">かなり比較した（比較疲れ気味）</div><div class="option-sub">調べるほど迷う状態になっている</div></div>
+        </div>
+        <div class="spacer"></div>
+        <button class="btn-primary" id="btn4" disabled onclick="goTo(5)">次へ</button>
+    </div>
+
+    <!-- 5: Q4 -->
+    <div class="screen" id="screen5">
+        <div class="screen-label">Q4 / 5</div>
+        <div class="screen-title">予算的な負担は？</div>
+        <div class="screen-desc"></div>
+        <div class="options">
+            <div class="option" onclick="pick('q4',0,this)"><div class="option-main">特に問題ない</div><div class="option-sub">予算内に余裕がある</div></div>
+            <div class="option" onclick="pick('q4',1,this)"><div class="option-main">少し頑張れば買える</div><div class="option-sub">大丈夫だが少し考える金額感</div></div>
+            <div class="option" onclick="pick('q4',2,this)"><div class="option-main">正直かなり厳しい</div><div class="option-sub">無理をしないといけない金額感</div></div>
+        </div>
+        <div class="spacer"></div>
+        <button class="btn-primary" id="btn5" disabled onclick="goTo(6)">次へ</button>
+    </div>
+
+    <!-- 6: Q5 -->
+    <div class="screen" id="screen6">
+        <div class="screen-label">Q5 / 5</div>
+        <div class="screen-title">今もまだ迷っている<br>一番の理由は？</div>
+        <div class="screen-desc">正直に選んでください。この回答を元に、終えていい根拠を提示します。</div>
+        <div class="options">
+            <div class="option" onclick="pick('q5',0,this)"><div class="option-main">まだ別の選択肢があるかもしれない</div><div class="option-sub">もう1件調べたら答えが出そうな気がする</div></div>
+            <div class="option" onclick="pick('q5',1,this)"><div class="option-main">本当に必要かどうか確信が持てない</div><div class="option-sub">買う目的がまだぼんやりしている感覚がある</div></div>
+            <div class="option" onclick="pick('q5',2,this)"><div class="option-main">買った後に後悔しそうで怖い</div><div class="option-sub">失敗したくないから慎重になっている</div></div>
+            <div class="option" onclick="pick('q5',3,this)"><div class="option-main">特に迷っていない</div><div class="option-sub">気持ちはすでにほぼ固まっている</div></div>
+        </div>
+        <div class="spacer"></div>
+        <button class="btn-primary" id="btn6" disabled onclick="goToPreFU()">判定する</button>
+    </div>
+
+    <!-- PRE: 暫定スコア表示 → 追加質問への導入 -->
+    <div class="screen" id="screenPRE">
+        <div class="screen-label">PRELIMINARY SCORE</div>
+        <div class="screen-title">現時点での<br>検討状態です</div>
+
+        <div class="pre-score-card">
+            <div class="pre-score-label">暫定スコア</div>
+            <div class="pre-score-number" id="preScoreNum">0<span style="font-size:24px;opacity:0.4">%</span></div>
+            <span class="pre-score-zone" id="preScoreZone">—</span>
+            <div class="pre-score-bar-track">
+                <div class="pre-score-bar-fill" id="preScoreBar"></div>
+            </div>
+            <div class="pre-score-desc" id="preScoreDesc">—</div>
+        </div>
+
+        <div class="pre-followup-callout" id="preCallout" style="display:none">
+            <div class="pre-followup-callout-title">思考の深さをさらに確認します</div>
+            <div class="pre-followup-callout-text" id="preCalloutText">—</div>
+        </div>
+
+        <div class="spacer"></div>
+        <button class="btn-primary" id="btnPRE" onclick="startFollowUps()">次へ</button>
+    </div>
+
+    <!-- FU: 適応型追加質問 -->
+    <div class="screen" id="screenFU">
+        <div class="fu-badge" id="fuBadge">追加質問 1 / 2</div>
+        <div class="screen-label" id="fuLabel">FOLLOW-UP</div>
+        <div class="screen-title" id="fuTitle">—</div>
+        <div class="screen-desc" id="fuDesc">—</div>
+        <div class="options" id="fuOptions"></div>
+        <div class="spacer"></div>
+        <button class="btn-primary" id="btnFU" disabled onclick="nextFollowUp()">次へ</button>
+    </div>
+
+    <!-- 7: Exploration Meter -->
+    <div class="screen" id="screen7">
+        <div class="screen-label">EXPLORATION METER</div>
+        <div class="screen-title">あなたの検討状態</div>
+        <div class="meter-theme" id="meterTheme">—</div>
+        <div class="meter-number-wrap">
+            <span class="meter-number" id="meterNumber">0</span><span class="meter-number meter-percent-sign">%</span>
+        </div>
+        <span class="meter-zone" id="meterZone">計算中…</span>
+        <div class="meter-bar-track"><div class="meter-bar-fill" id="meterFill"></div></div>
+        <div class="meter-zones-label"><span>0</span><span>60</span><span>85</span><span>93</span><span>100%</span></div>
+        <div class="reasoning-block">
+            <div class="reasoning-title">なぜこのスコアか</div>
+            <div id="reasoningItems"></div>
+        </div>
+        <div class="spacer"></div>
+        <button class="btn-primary" onclick="goTo(8)" style="margin-top:20px;">次へ</button>
+    </div>
+
+    <!-- 8: Closure -->
+    <div class="screen" id="screen8">
+        <div class="screen-label">ENOUGH CLOSURE</div>
+        <div class="screen-title">思考を終えていい根拠</div>
+        <div class="closure-card">
+            <div class="closure-verdict">ENOUGH と判定</div>
+            <div class="closure-main" id="closureMain">—</div>
+            <div class="closure-argument" id="closureArgument">—</div>
+        </div>
+        <div class="doubt-response">
+            <div class="doubt-section-label">あなたの迷いへの回答</div>
+            <div class="doubt-title" id="doubtTitle">—</div>
+            <div class="doubt-text" id="doubtText">—</div>
+            <div class="doubt-evidence" id="doubtEvidence">—</div>
+            <div class="doubt-consequence">
+                <div class="doubt-consequence-label">このまま探索を続けると</div>
+                <div id="doubtConsequence">—</div>
+            </div>
+        </div>
+        <div id="overthinkingNotice" class="overthinking-notice" style="display:none">
+            ⚠ スコアが高すぎます。追加調査より、終了を選ぶ方が合理的かもしれません。
+        </div>
+        <div class="spacer"></div>
+        <button class="btn-primary" onclick="goTo(9)" style="margin-top:20px;">答えを確認する</button>
+        <button class="btn-ghost" onclick="goTo(1)">最初からやり直す</button>
+    </div>
+
+    <!-- 9: Answer Revelation -->
+    <div class="screen" id="screen9">
+        <div class="screen-label">YOUR ANSWER</div>
+        <div class="screen-title">答えは、もう<br>出ているはずです。</div>
+        <div class="answer-preamble">
+            十分に考えた今——<br>
+            ENOUGHはあなたに「買え」とも「やめろ」とも言いません。<br><br>
+            ただ、<strong>これだけ整理した上で、あなたの中に残っているものは何ですか？</strong>
+        </div>
+        <div class="answer-options">
+            <div class="answer-option buy" onclick="selectAnswer('buy',this)"><div class="answer-option-main">買う</div><div class="answer-option-sub">この検討を経て、買うことを選ぶ</div></div>
+            <div class="answer-option pass" onclick="selectAnswer('pass',this)"><div class="answer-option-main">見送る</div><div class="answer-option-sub">この検討を経て、今は見送ることを選ぶ</div></div>
+            <div class="answer-option wait" onclick="selectAnswer('wait',this)"><div class="answer-option-main">もう少し待つ</div><div class="answer-option-sub">意図的に、決断を先に延ばす</div></div>
+        </div>
+        <div class="answer-confirm" id="answerConfirm">
+            <div class="answer-confirm-label">ENOUGHより</div>
+            <div class="answer-confirm-text" id="answerConfirmText">—</div>
+        </div>
+        <div class="spacer"></div>
+        <button class="btn-enough-final" id="btnEnough" onclick="goTo(10)">はい、ENOUGH です</button>
+    </div>
+
+    <!-- 10: Log -->
+    <div class="screen" id="screen10">
+        <div class="complete-top">
+            <div class="complete-badge">✓ ENOUGH COMPLETE</div>
+            <div class="complete-title">探索終了。</div>
+            <div class="complete-sub">Thought Closure Log が記録されました</div>
+        </div>
+        <div class="log-card">
+            <div class="log-meta" id="logMeta">Thought Closure Log</div>
+            <div class="log-theme-text" id="logTheme">—</div>
+            <div class="log-verdict-text" id="logVerdict">—</div>
+            <div class="log-final-answer" id="logFinalAnswer"><div class="log-final-label">あなたの答え</div><div class="log-final-value" id="logFinalValue">—</div></div>
+            <div class="log-checks" id="logChecks"></div>
+            <div class="log-status">検討状態：ENOUGH</div>
+        </div>
+        <div class="closure-poem">
+            あなたは、<br>考えることを放棄したのではなく、<br>
+            <strong>十分考えた地点で止まる判断</strong>を行いました。
+        </div>
+        <div class="spacer"></div>
+        <button class="btn-copy" id="btnCopy" onclick="copyLog()">📋 結果をコピーしてテスター（keita）に送る</button>
+        <button class="btn-restart" onclick="resetAll()">別の検討を始める</button>
+    </div>
+
+</div>
+<script>
+    const ans = { q1:null, q2:null, q3:null, q4:null, q5:null, final:null };
+    let score=0, fuQueue=[], fuIdx=0, fuOverride={};
+
+    const S = { q1:[100,50,65], q2:[90,30,88], q3:[25,70,95], q4:[100,75,30] };
+    const W = { q1:0.25, q2:0.25, q3:0.30, q4:0.20 };
+    const btnMap = { q1:'btn2', q2:'btn3', q3:'btn4', q4:'btn5', q5:'btn6' };
+
+    function getS(k) { return fuOverride[k]!==undefined ? fuOverride[k] : S[k][ans[k]]; }
+    function calcScore() { return Math.round(getS('q1')*W.q1+getS('q2')*W.q2+getS('q3')*W.q3+getS('q4')*W.q4); }
+    function calcPrelim() { return Math.round(S.q1[ans.q1]*W.q1+S.q2[ans.q2]*W.q2+S.q3[ans.q3]*W.q3+S.q4[ans.q4]*W.q4); }
+
+    function zone(s) {
+        if(s>=93) return {label:'Overthinking Risk Zone',cls:'zone-overthinking',bar:'bar-overthinking',num:'num-overthinking'};
+        if(s>=85) return {label:'ENOUGH Zone ✓',cls:'zone-enough',bar:'bar-enough',num:'num-enough'};
+        if(s>=60) return {label:'Building Enough',cls:'zone-building',bar:'bar-building',num:'num-building'};
+        return {label:'Exploration Needed',cls:'zone-exploration',bar:'bar-exploration',num:'num-exploration'};
+    }
+
+    // ── Follow-up definitions ──────────────────────────────────────────────
+    const FU_DEFS = [
+        {
+            key:'q1', condition:()=>ans.q1>=1,
+            label:'用途の確認',
+            title:'これがなかった去年、<br>何か困りましたか？',
+            desc:'「本当に必要か」を確かめる質問です。',
+            options:[
+                {text:'はっきり困ったことがある',sub:'明確なニーズがある',scoreKey:'q1',score:90},
+                {text:'なんとなく不便だった',sub:'ある程度ニーズはある',scoreKey:'q1',score:60},
+                {text:'特に困っていなかった',sub:'ニーズが薄い可能性がある',scoreKey:'q1',score:20},
+            ]
+        },
+        {
+            key:'q2', condition:()=>ans.q2===1,
+            label:'本音の確認',
+            title:'明日これが売り切れたと<br>知ったら、どう感じますか？',
+            desc:'直感で答えてください。これが本音です。',
+            options:[
+                {text:'がっかりする、惜しい',sub:'欲しいという気持ちが強い',scoreKey:'q2',score:90},
+                {text:'ちょっと残念かも',sub:'どちらかといえば欲しい',scoreKey:'q2',score:65},
+                {text:'正直ほっとするかも',sub:'実は見送りたかった',scoreKey:'q2',score:85},
+                {text:'特に何も感じない',sub:'それほど強いニーズではない',scoreKey:'q2',score:25},
+            ]
+        },
+        {
+            key:'q3', condition:()=>ans.q3===0,
+            label:'探索の必要性',
+            title:'あと何を調べたら、<br>決断できると思いますか？',
+            desc:'具体的に言えるかどうかが判断の鍵です。',
+            options:[
+                {text:'具体的に○○を確認したい',sub:'必要な調査が明確になっている',scoreKey:'q3',score:35},
+                {text:'何を調べればいいかわからない',sub:'情報不足より思考整理が必要かも',scoreKey:'q3',score:60},
+                {text:'特にない、感覚でいい気がする',sub:'直感で動ける状態',scoreKey:'q3',score:72},
+            ]
+        },
+        {
+            key:'q4', condition:()=>ans.q4===2,
+            label:'予算の再評価',
+            title:'3ヶ月後、この支出を<br>振り返ったときどう感じていますか？',
+            desc:'未来の自分の感覚を想像してください。',
+            options:[
+                {text:'買って良かったと思っている',sub:'コストに見合う価値がある',scoreKey:'q4',score:65},
+                {text:'どちらとも言えない',sub:'まだ判断がつかない',scoreKey:'q4',score:35},
+                {text:'失敗だったと思っている',sub:'予算的な懸念が強い',scoreKey:'q4',score:10},
+            ]
+        },
+    ];
+
+    // ── PRE screen ───────────────────────────────────────────────────────
+    function goToPreFU() {
+        const pre = calcPrelim();
+        const z   = zone(pre);
+
+        // Render pre-score card
+        const numEl = document.getElementById('preScoreNum');
+        numEl.innerHTML = pre+'<span style="font-size:24px;opacity:0.4">%</span>';
+        numEl.className = 'pre-score-number ' + z.num;
+
+        const zoneEl = document.getElementById('preScoreZone');
+        zoneEl.textContent = z.label;
+        zoneEl.className   = 'pre-score-zone ' + z.cls;
+
+        const barEl = document.getElementById('preScoreBar');
+        barEl.className = 'pre-score-bar-fill ' + z.bar;
+        setTimeout(()=>{ barEl.style.width = pre+'%'; }, 50);
+
+        // Desc text based on score
+        let desc;
+        if (pre >= 85) desc = 'ベースラインですでに<strong>十分な検討状態</strong>に達しています。追加確認なしでそのまま判定に進めます。';
+        else if (pre >= 60) desc = '検討は進んでいますが、<strong>いくつかの軸でさらに深掘りできる余地</strong>があります。追加質問でより正確な判定が可能です。';
+        else desc = '<strong>現時点での検討にまだ浅い部分があります。</strong>追加質問で思考の深さを確認することで、判定の精度が上がります。';
+        document.getElementById('preScoreDesc').innerHTML = desc;
+
+        // Build follow-up queue
+        fuQueue = FU_DEFS.filter(d=>d.condition());
+        fuIdx = 0; fuOverride = {};
+
+        const callout = document.getElementById('preCallout');
+        if (fuQueue.length > 0) {
+            callout.style.display = 'block';
+            const texts = fuQueue.map(fu => `「${fu.label}」`).join('、');
+            document.getElementById('preCalloutText').innerHTML =
+                `${texts} について、もう少し深く確認します。<br>追加質問は <strong>${fuQueue.length}問</strong> です。`;
+            document.getElementById('btnPRE').textContent = '追加質問へ';
+        } else {
+            callout.style.display = 'none';
+            document.getElementById('btnPRE').textContent = '判定へ進む';
+        }
+
+        activateScreen('PRE');
+        updateBar(6);
+    }
+
+    function startFollowUps() {
+        if (fuQueue.length === 0) { showMeter(); return; }
+        renderFollowUp(0);
+        activateScreen('FU');
+    }
+
+    function renderFollowUp(i) {
+        const fu = fuQueue[i];
+        document.getElementById('fuBadge').textContent = `追加質問 ${i+1} / ${fuQueue.length}`;
+        document.getElementById('fuLabel').textContent = fu.label.toUpperCase();
+        document.getElementById('fuTitle').innerHTML   = fu.title;
+        document.getElementById('fuDesc').textContent  = fu.desc;
+        document.getElementById('btnFU').disabled      = true;
+        document.getElementById('btnFU').textContent   = i < fuQueue.length-1 ? '次へ' : '判定する';
+
+        document.getElementById('fuOptions').innerHTML = fu.options.map((opt,idx)=>`
+            <div class="option" onclick="pickFU(${idx},this)">
+                <div class="option-main">${opt.text}</div>
+                <div class="option-sub">${opt.sub}</div>
+            </div>
+        `).join('');
+    }
+
+    function pickFU(idx, el) {
+        document.querySelectorAll('#fuOptions .option').forEach(o=>o.classList.remove('selected'));
+        el.classList.add('selected');
+        const fu = fuQueue[fuIdx];
+        fuOverride[fu.options[idx].scoreKey] = fu.options[idx].score;
+        document.getElementById('btnFU').disabled = false;
+    }
+
+    function nextFollowUp() {
+        fuIdx++;
+        if (fuIdx < fuQueue.length) { renderFollowUp(fuIdx); window.scrollTo(0,0); }
+        else showMeter();
+    }
+
+    // ── Doubt content ─────────────────────────────────────────────────────
+    const DOUBT_DATA = [
+        {
+            title: '選択肢過多と決断麻痺（Choice Overload）',
+            text:  'その感覚は自然です。ただし<strong>「もう1件調べれば答えが出る」は比較疲れの段階では期待値が低い考え方</strong>です。選択肢が増えるほど比較基準が増え、「最善」の定義そのものが変動し始めます。',
+            evidence: '📊 Iyengar & Lepper（2000）：24種のジャムより6種の方が購入率が約10倍高かった。Barry Schwartz「The Paradox of Choice」（2004）：選択肢が7件を超えると決断後の満足度が有意に低下する。',
+            consequence: '<strong>さらに調べ続けると、比較基準が増え「どれが最善か」の判断軸が揺らぎ続けます。</strong>迷いは解消されるのではなく、深化します。選択肢を増やすことが、最終的な決断をより困難にします。',
+        },
+        {
+            title: '必要性の確信と購入後満足度の関係',
+            text:  '「必要か」という問いに対する答えは、<strong>調査量では得られません。</strong>必要性の確信は「過去に困った体験」か「未来の具体的な使用イメージ」からしか来ません。',
+            evidence: '📊 Gilovich & Medvec（1995）：人は短期では「やったこと」を後悔するが、長期では「やらなかったこと」の後悔が残る。後悔のパターンは行動よりも不作為に傾く。',
+            consequence: '<strong>「本当に必要か？」という問いへの答えを調査で探し続けると、必要性の判断軸が情報過多で歪み始めます。</strong>その状態では何を調べても「本当に必要か」は解決しません。問いの種類が変わる必要があります。',
+        },
+        {
+            title: '後悔回避バイアスと機会コスト',
+            text:  '後悔回避のために調査を続けることは、<strong>「調査コストという別の後悔」を生む</strong>可能性があります。完璧な情報を求めることは、決断コストを際限なく引き上げます。',
+            evidence: '📊 Kahneman & Tversky（1979）損失回避理論：人は利益より損失を約2倍強く感じる。この非対称性が過剰な慎重さを生み出す。後悔を恐れるほど、決断コストは上昇する。',
+            consequence: '<strong>探索を続けるほど「ここまで調べたのだからもっと調べなければ」というサンクコスト的思考が強まります。</strong>終点がなくなり、迷いがデフォルト状態として定着します。',
+        },
+        {
+            title: '準備完了（Commitment Readiness）',
+            text:  '<strong>気持ちが固まっているなら、残っているのは「終えていい許可」だけです。</strong>論理的・感情的な準備が揃った状態でのためらいは、判断の質とは無関係な先延ばしです。',
+            evidence: '📊 Decision Fatigue研究（Baumeister, 2008）：意思決定の質は先延ばしするほど低下する。準備が整った段階での決断先送りは、後続の判断全体の質を下げる。',
+            consequence: '<strong>「決めなくていい」状態を維持し続けると、判断疲労が蓄積し、この検討以外の意思決定の質にも影響が出始めます。</strong>準備ができているのに動かないことのコストは、見えにくいが確実に存在します。',
+        },
+    ];
+
+    // ── Reasoning ─────────────────────────────────────────────────────────
+    function buildReasoning() {
+        const items=[];
+        const q3s=getS('q3'), q2s=getS('q2'), q1s=getS('q1'), q4s=getS('q4');
+        const q3u=fuOverride['q3']!==undefined, q2u=fuOverride['q2']!==undefined;
+        const q1u=fuOverride['q1']!==undefined, q4u=fuOverride['q4']!==undefined;
+
+        if(ans.q3===2) items.push({label:'収穫逓減の検出',text:'<strong>比較疲れを感じている状態は、追加調査の限界効用が下がったサインです。</strong>情報収集は最初の数件でほとんどの判断材料が揃い、それ以降は新情報の割合が急激に下がります。',fu:false});
+        else if(q3u){
+            if(q3s>=60) items.push({label:'探索の必要性（追加質問済）',text:'<strong>「何を調べればいいかわからない」または「感覚でいい」という回答は、実は情報不足ではないサインです。</strong>必要な調査が言語化できない場合、追加調査は新しい不安を生むだけになりやすい。',fu:true});
+            else items.push({label:'探索の必要性（追加質問済）',text:'確認したい内容が具体的にある場合、<strong>その調査を行ってから改めて判断する方が合理的です。</strong>',fu:true});
+        } else if(ans.q3===1) items.push({label:'比較の充足度',text:'主要な選択肢は把握できています。<strong>比較件数が2〜5件に達している場合、追加比較が判断を変える可能性は統計的に低くなります。</strong>',fu:false});
+        else items.push({label:'比較の充足度',text:'まだ比較が少ない状態です。追加質問の回答によって判断準備状態が補正されています。',fu:false});
+
+        if(q2u){
+            const q2l=q2s>=80?'本音が明確（追加質問で判明）':'本音の曖昧さ（追加質問済）';
+            const q2t=q2s>=80?'<strong>「売り切れたら残念」という反応から、本音の方向性が明確になりました。</strong>感情的な反応は、意識的な判断より正直な指標であることが多い。':q2s>=50?'追加質問でも本音の方向性が定まりきっていません。<strong>「なぜ欲しいのか」より「なぜ迷っているのか」を言語化することが次のステップかもしれません。</strong>':'<strong>「売り切れても感じない」という反応は、ニーズが薄いサインかもしれません。</strong>見送りの方向で整理するのが合理的な可能性があります。';
+            items.push({label:q2l,text:q2t,fu:true});
+        } else if(ans.q2===0||ans.q2===2){
+            const d=ans.q2===0?'「買いたい」':'「見送りたい」';
+            items.push({label:'論理と感情の一致',text:`本音は${d}という方向に向いています。<strong>感情と論理が一致している状態での決断は後悔しにくい</strong>ことが示されています。`,fu:false});
+        } else {
+            items.push({label:'本音の曖昧さ',text:'本音がまだ定まっていない状態です。比較より感情的な整理が先かもしれません。',fu:false});
+        }
+
+        if(q1u){
+            const q1t=q1s>=80?'<strong>「去年困った」という経験から、具体的なニーズが確認されました。</strong>用途の実績があるニーズは購入後の満足度が高い傾向があります。':q1s>=50?'過去に多少の不便はあったようです。<strong>ただしニーズが強固かどうかはもう少し慎重に判断する余地があります。</strong>':'<strong>「去年困っていなかった」という事実は重要な情報です。</strong>現在の欲しいという気持ちが本当の必要性に基づいているか再確認を推奨します。';
+            items.push({label:'用途の実績（追加質問済）',text:q1t,fu:true});
+        } else if(ans.q1===0) {
+            items.push({label:'用途の明確さ',text:'用途が明確で購入の目的が具体的に定まっています。<strong>目的のある購入は満足度が高い傾向があります。</strong>',fu:false});
+        }
+
+        if(q4u){
+            const q4t=q4s>=60?'<strong>「3ヶ月後も買って良かった」と想像できる支出は、コスト感覚的に許容範囲にある可能性が高い。</strong>':q4s>=30?'3ヶ月後の感覚がまだ不明瞭なまま支出するのは、<strong>リスクが残る状態です。</strong>':'<strong>「失敗した」と感じると予想される支出は、現時点で止まるサインかもしれません。</strong>';
+            items.push({label:'予算の再評価（追加質問済）',text:q4t,fu:true});
+        } else if(ans.q4===2) {
+            items.push({label:'予算リスク',text:'<strong>予算的な負担が大きい場合、それ自体が判断材料です。</strong>「買えるか」ではなく「この支出が今の自分に合理的か」を軸に再評価することを推奨します。',fu:false});
+        } else if(ans.q4===0) {
+            items.push({label:'予算の問題なし',text:'予算的な制約がないため、<strong>この迷いの原因は金銭的リスクではありません。</strong>',fu:false});
+        }
+        return items;
+    }
+
+    function buildClosureMain() {
+        const cd=getS('q3')>=60, pc=getS('q1')>=70, ic=getS('q2')>=70, bo=getS('q4')>=60;
+        if(cd&&pc&&ic&&bo) return '用途・本音・比較・予算の4軸がそろっています。<br>これ以上考えることの期待値は低い。';
+        if(cd&&ic) return '比較と本音の方向性が定まっています。<br>残る迷いは情報不足ではない可能性が高い。';
+        if(getS('q3')>=85) return '比較疲れは「もう判断材料は十分」というシグナルです。<br>追加調査は混乱を増やすリスクがあります。';
+        return '現時点の情報をもとに、いくつかの観点を整理しました。';
+    }
+
+    function buildClosureArgument() {
+        const lines=[];
+        if(getS('q3')>=85) lines.push('調べるほど迷いが増すなら、それは情報収集の問題ではなく<strong>探索の終点がない状態</strong>です。');
+        if(getS('q2')>=80){const d=ans.q2===2||fuOverride['q2']>=85?'「見送りたい」':'「買いたい」'; lines.push(`本音は${d}という方向に向いています。<strong>感情と論理が一致している状態での決断は後悔しにくい</strong>ことが示されています。`);}
+        if(getS('q4')>=60&&getS('q1')>=70) lines.push('用途が明確で予算的な問題もない。この迷いを長引かせることは<strong>時間コストを消費しているだけ</strong>です。');
+        return lines.join('<br><br>');
+    }
+
+    // ── Meter ─────────────────────────────────────────────────────────────
+    function showMeter() {
+        score = calcScore();
+        const z = zone(score);
+        document.getElementById('meterTheme').textContent = document.getElementById('scopeInput').value.trim();
+        goTo(7);
+
+        const numEl=document.getElementById('meterNumber'), fillEl=document.getElementById('meterFill'), zoneEl=document.getElementById('meterZone');
+        numEl.className='meter-number '+z.num;
+        zoneEl.className='meter-zone '+z.cls;
+        zoneEl.textContent=z.label;
+
+        let cur=0; const step=score/55;
+        const t=setInterval(()=>{ cur=Math.min(cur+step,score); numEl.textContent=Math.round(cur); fillEl.style.width=cur+'%'; fillEl.className='meter-bar-fill '+z.bar; if(cur>=score)clearInterval(t); },16);
+
+        document.getElementById('reasoningItems').innerHTML=buildReasoning().map(item=>`
+            <div class="reasoning-item">
+                <div class="reasoning-label">${item.label}</div>
+                <div class="reasoning-text${item.fu?' fu-updated':''}">${item.text}</div>
+            </div>`).join('');
+
+        const dd = DOUBT_DATA[ans.q5||0];
+        document.getElementById('closureMain').innerHTML      = buildClosureMain();
+        document.getElementById('closureArgument').innerHTML  = buildClosureArgument();
+        document.getElementById('doubtTitle').textContent     = dd.title;
+        document.getElementById('doubtText').innerHTML        = dd.text;
+        document.getElementById('doubtEvidence').innerHTML    = dd.evidence;
+        document.getElementById('doubtConsequence').innerHTML = dd.consequence;
+        document.getElementById('overthinkingNotice').style.display = score>=93?'block':'none';
+    }
+
+    // ── Answer ────────────────────────────────────────────────────────────
+    function selectAnswer(type, el) {
+        document.querySelectorAll('.answer-option').forEach(o=>o.classList.remove('selected'));
+        el.classList.add('selected');
+        ans.final=type;
+        const msgs={
+            buy:  'それがあなたの答えです。<br><br><strong>十分に考えた上での「買う」</strong>は、衝動買いでも諦めでもありません。検討を経た選択です。',
+            pass: 'それがあなたの答えです。<br><br><strong>「見送る」は、何も決めないことではありません。</strong>明確な意思決定です。このログがその根拠を残します。',
+            wait: 'それがあなたの答えです。<br><br><strong>「意図的に保留する」は、迷い続けることとは違います。</strong>いつ再検討するかを自分で決めてください。',
+        };
+        document.getElementById('answerConfirmText').innerHTML=msgs[type];
+        document.getElementById('answerConfirm').classList.add('visible');
+        document.getElementById('btnEnough').style.display='block';
+    }
+
+    // ── Navigation ────────────────────────────────────────────────────────
+    function activateScreen(id) {
+        document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+        const el=document.getElementById('screen'+id);
+        if(el) el.classList.add('active');
+        window.scrollTo(0,0);
+    }
+
+    function goTo(n) {
+        document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+        document.getElementById('screen'+n).classList.add('active');
+        updateBar(n);
+        if(n===10) buildLog();
+        window.scrollTo(0,0);
+    }
+
+    function updateBar(cur) {
+        for(let i=1;i<=10;i++){
+            const el=document.getElementById('p'+i);
+            el.className='progress-step'+(i<cur?' done':i===cur?' active':'');
+        }
+    }
+
+    function pick(q,idx,el) {
+        el.closest('.options').querySelectorAll('.option').forEach(o=>o.classList.remove('selected'));
+        el.classList.add('selected'); ans[q]=idx;
+        document.getElementById(btnMap[q]).disabled=false;
+    }
+
+    document.getElementById('scopeInput').addEventListener('input',function(){
+        document.getElementById('btn1').disabled=this.value.trim()==='';
+    });
+
+    // ── Log ───────────────────────────────────────────────────────────────
+    function buildLog() {
+        const now=new Date();
+        const d=`${now.getFullYear()}/${String(now.getMonth()+1).padStart(2,'0')}/${String(now.getDate()).padStart(2,'0')}`;
+        document.getElementById('logMeta').textContent    ='Thought Closure Log  '+d;
+        document.getElementById('logTheme').textContent   ='テーマ：'+document.getElementById('scopeInput').value.trim();
+        document.getElementById('logVerdict').textContent ='ENOUGHスコア：'+score+'%'+(fuQueue.length>0?' （追加質問'+fuQueue.length+'件反映）':'');
+        const fa=document.getElementById('logFinalAnswer'),fv=document.getElementById('logFinalValue');
+        const labels={buy:'買う',pass:'見送る',wait:'もう少し待つ'};
+        fa.className='log-final-answer '+(ans.final||'buy');
+        fv.textContent=ans.final?labels[ans.final]:'—';
+        const checks=[];
+        if(getS('q1')>=70) checks.push('用途が具体的または確認済み');
+        if(getS('q2')>=70) checks.push('本音の方向性が明確');
+        if(getS('q3')>=60) checks.push('主要な比較・探索を終えている');
+        if(getS('q4')>=60) checks.push('予算的な問題なし');
+        if(getS('q3')>=85) checks.push('収穫逓減を検出（追加調査の期待値低）');
+        if(fuQueue.length>0) checks.push(`追加質問${fuQueue.length}件で判断を補正済み`);
+        document.getElementById('logChecks').innerHTML=checks.map(c=>`<div class="log-check-item"><span class="log-check-icon">✓</span>${c}</div>`).join('');
+    }
+
+    // ── Copy Log ──────────────────────────────────────────────────────────
+    function copyLog() {
+        const now = new Date();
+        const d = `${now.getFullYear()}/${String(now.getMonth()+1).padStart(2,'0')}/${String(now.getDate()).padStart(2,'0')}`;
+        const theme = document.getElementById('scopeInput').value.trim();
+        const z = zone(score);
+        const labels = { buy:'買う', pass:'見送る', wait:'もう少し待つ' };
+        const finalLabel = ans.final ? labels[ans.final] : '未選択';
+
+        // スコアと最終選択の一致判定
+        let alignment;
+        if (score >= 85 && (ans.final === 'buy' || ans.final === 'pass')) {
+            alignment = '一致（スコアが高く、明確な答えを出せた）';
+        } else if (score >= 85 && ans.final === 'wait') {
+            alignment = '不一致（スコアは十分だったが、まだ迷いが残った）';
+        } else if (score < 85 && (ans.final === 'buy' || ans.final === 'pass')) {
+            alignment = '早期決断（スコアより早く結論を出した）';
+        } else {
+            alignment = '一致（探索継続が妥当な状態での保留）';
+        }
+
+        const checks = [];
+        if (getS('q1') >= 70) checks.push('用途が具体的または確認済み');
+        if (getS('q2') >= 70) checks.push('本音の方向性が明確');
+        if (getS('q3') >= 60) checks.push('主要な比較・探索を終えている');
+        if (getS('q4') >= 60) checks.push('予算的な問題なし');
+        if (getS('q3') >= 85) checks.push('収穫逓減を検出（追加調査の期待値低）');
+        if (fuQueue.length > 0) checks.push(`追加質問${fuQueue.length}件で判断を補正済み`);
+
+        const text = [
+            `【ENOUGH テスト結果】`,
+            `日時：${d}`,
+            `テーマ：${theme}`,
+            `スコア：${score}%（${z.label}）`,
+            `あなたの答え：${finalLabel}`,
+            `スコアと判断の一致：${alignment}`,
+            fuQueue.length > 0 ? `追加質問：${fuQueue.length}件反映` : null,
+            ``,
+            `確認できた点：`,
+            ...checks.map(c => `・${c}`),
+        ].filter(l => l !== null).join('\n');
+
+        navigator.clipboard.writeText(text).then(() => {
+            const btn = document.getElementById('btnCopy');
+            btn.textContent = '✓ コピーしました！LINEに貼り付けて送ってください';
+            btn.classList.add('copied');
+            setTimeout(() => {
+                btn.textContent = '📋 結果をコピーしてテスター（keita）に送る';
+                btn.classList.remove('copied');
+            }, 3000);
+        });
+    }
+
+    // ── Reset ─────────────────────────────────────────────────────────────
+    function resetAll() {
+        Object.keys(ans).forEach(k=>ans[k]=null);
+        fuQueue=[]; fuIdx=0; fuOverride={}; score=0;
+        document.getElementById('scopeInput').value='';
+        document.getElementById('answerConfirm').classList.remove('visible');
+        document.getElementById('btnEnough').style.display='none';
+        document.querySelectorAll('.option').forEach(o=>o.classList.remove('selected'));
+        Object.values(btnMap).forEach(id=>{const el=document.getElementById(id);if(el)el.disabled=true;});
+        document.getElementById('btn1').disabled=true;
+        document.getElementById('preScoreBar').style.width='0%';
+        goTo(1);
+    }
+
+    updateBar(1);
+</script>
+</body>
+</html>
